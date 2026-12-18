@@ -82,6 +82,23 @@
   .btn.ghost { background: #fff; color: var(--navy); border: 1.5px solid #cdd4e0; }
   .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -3px; }
   @keyframes s { to { transform: rotate(360deg); } }
+  .seg { display: flex; background: #eef1f6; border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 10px 6px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 800; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--navy); color: #fff; }
+  .photo { border: 2px dashed #9fb1cf; border-radius: 14px; background: #f6f8fc; padding: 16px; text-align: center; color: var(--navy); cursor: pointer; font-size: 14px; }
+  .photo.done { border: 2px solid #2e9e5b; background: #fff; }
+  .photo img { display: block; max-width: 100%; max-height: 240px; margin: 0 auto 8px; border-radius: 10px; }
+  .chk { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .chk input { width: 22px; height: 22px; flex: 0 0 22px; margin: 0; }
+  .refcode { font-size: 30px; font-weight: 900; letter-spacing: 3px; color: var(--navy); background: #fff7d1; border: 2px dashed var(--yellow); border-radius: 14px; padding: 10px; margin: 10px 0; font-family: Consolas, "Courier New", monospace; }
+  .stb { display: inline-block; border-radius: 20px; padding: 5px 12px; font-weight: 800; font-size: 13px; }
+  .st-new { background: #fff3cd; color: #8a6200; } .st-ok { background: #dff3e6; color: #17633a; } .st-bad { background: #fde2e1; color: #a5261f; }
+  .tl { margin-top: 12px; } .tl-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: 14px; }
+  .tdot { width: 22px; height: 22px; flex: 0 0 22px; border-radius: 50%; background: #d7dde8; color: #fff; text-align: center; line-height: 22px; font-size: 12px; font-weight: 900; }
+  .tdot.g { background: #2e9e5b; } .tdot.y { background: var(--yellow); color: var(--navy); } .tdot.r { background: var(--neg); }
+  .applybox { border: 2px solid var(--yellow); background: #fffbea; }
+  .dmini { margin-top: 10px; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .dmini.driver { background: #fff7d6; color: #5a4300; } .dmini.lgu { background: #e6f4ea; color: #17482a; } .dmini.exp { background: #fdecea; color: #8c1d12; }
   .scanbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 14px; padding: 15px; font: inherit; font-size: 17px; font-weight: 800; border: 0; border-radius: 14px; background: var(--yellow); color: var(--navy); cursor: pointer; box-shadow: 0 4px 0 #d9a800; }
   .scanbtn svg { width: 26px; height: 26px; }
   .or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; margin: 16px 0 2px; }
@@ -181,7 +198,10 @@ function showLogin(msg, cardValue) {
       <div class="muted center" style="margin-top:12px">No PIN yet, or forgot it? Ask at the EMEEG counter.</div>
     </form>
   </div>
+  <div id="applySlot">${applyBoxHtml(APPLY.info || store.get('apply_info'))}</div>
   ${installBox()}`;
+  SCREEN = 'login';
+  fillApplyBox();
   document.getElementById('loginForm').addEventListener('submit', (e) => { e.preventDefault(); doLogin(); });
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
   on('scanBtn', startScan);
@@ -328,6 +348,8 @@ function showPoints(r, offline) {
       <div class="ex">${c.expires_at ? (c.expired ? '<span class="badge">EXPIRED</span> ' : 'Valid until ') + esc(fmtDate(c.expires_at)) : 'No expiry'}</div>
     </div>
     ${c.expired ? '<div class="err">Your card has expired. Renew it at the EMEEG counter to keep earning points.</div>' : ''}
+    ${c.discount ? `<div class="dmini ${c.discount.expired ? 'exp' : c.discount.kind}">${(KINDS[c.discount.kind] || {}).icon || ''} <b>${esc(c.discount.label || '')}</b>${c.discount.text ? ' · ' + esc(c.discount.text) : ''}
+      <div style="font-size:12px;margin-top:2px">${c.discount.expired ? 'Discount ended ' + esc(fmtDate(c.discount.valid_until)) + ' - renew at the counter (bring your ' + esc((KINDS[c.discount.kind] || {}).short || 'ID') + ').' : c.discount.valid_until ? 'Discount valid until ' + esc(fmtDate(c.discount.valid_until)) : ''}</div></div>` : ''}
     <div class="acts">
       <button id="btnProfile" onclick="toggleBox('profile')">👤 My profile${r.profile && (r.profile.birthday || r.profile.barangay) ? '' : '<span class="dot"></span>'}</button>
       <button id="btnPin" onclick="toggleBox('pin')">🔑 Change PIN</button>
@@ -345,9 +367,12 @@ function showPoints(r, offline) {
       <div class="d">${esc(fmtDate(h.date))}${h.receipt ? ' · Receipt ' + esc(h.receipt) : ''}</div></div>
       <div class="p ${h.points >= 0 ? 'pos' : 'neg'}">${h.points >= 0 ? '+' : ''}${num(h.points)}</div></li>`).join('')}</ul>` : '<div class="muted">No points yet. Show your card when you buy at EMEEG.</div>'}
   </div>
+  ${c.discount ? '' : `<div id="applySlot">${applyBoxHtml(APPLY.info || store.get('apply_info'))}</div>`}
   ${installBox()}
   <div class="center"><button class="link" onclick="logout()">Not you? Log out</button></div>`;
+  SCREEN = 'points';
   bindInstall();
+  if (!c.discount) fillApplyBox();
   if (OPEN_BOX) renderBox(OPEN_BOX);
 }
 
@@ -450,7 +475,7 @@ async function refresh(manual) {
     const r = await rpc('customer_login', { p_card: login.card, p_pin: login.pin });
     if (r && r.ok) {
       store.set('last', { at: new Date().toISOString(), data: r });
-      if (OPEN_BOX === 'profileEdit' || OPEN_BOX === 'pin') { CUR = { ...r, profile: CUR ? CUR.profile : r.profile }; return; }   // don't wipe what they are typing
+      if (OPEN_BOX === 'profileEdit' || OPEN_BOX === 'pin' || SCREEN === 'apply') { CUR = { ...r, profile: CUR ? CUR.profile : r.profile }; return; }   // don't wipe what they are typing
       showPoints(r, false); loadNews();
     }
     else if (r && !r.locked) { store.del('login'); store.del('last'); showLogin('Your PIN was changed. Please log in with your new PIN.', login.card); }
@@ -459,6 +484,214 @@ async function refresh(manual) {
     if (last && manual) showPoints(last.data, last.at);
   } finally { busy = false; btn.innerHTML = '↻ Refresh'; }
 }
+
+// ---------------------------------------------------------------- discount registration (tricycle drivers, LGU employees)
+// One photo only: the PTO (Permit to Operate) for drivers, the LGU Employee ID for LGU employees.
+// The store checks it in the Loyalty app; the photo is deleted online as soon as they decide.
+const KINDS = {
+  driver: { label: 'Tricycle Driver', icon: '🛺', proof: 'PTO (Permit to Operate)', short: 'PTO' },
+  lgu: { label: 'LGU Employee', icon: '🏛️', proof: 'LGU Employee ID', short: 'LGU ID' }
+};
+let SCREEN = 'login', APPLY = { kind: null, photo: null, info: null };
+async function applyInfo() {
+  try { const i = await rpc('customer_apply_info', {}); APPLY.info = i || {}; store.set('apply_info', APPLY.info); }
+  catch { APPLY.info = store.get('apply_info') || {}; }
+  return APPLY.info;
+}
+const applyOpenKinds = (i) => Object.keys(KINDS).filter((k) => i && i.open && i[k] && i[k].on);
+function applyBoxHtml(i, compact) {
+  const kinds = applyOpenKinds(i);
+  const saved = store.get('apply');
+  if (!kinds.length && !saved) return '';
+  const who = kinds.map((k) => KINDS[k].icon + ' ' + KINDS[k].label).join(' or ');
+  return `<div class="panel applybox">
+    ${kinds.length ? `<h2 style="margin-bottom:4px">${esc(who)}?</h2>
+      <div class="muted">${kinds.map((k) => i[k].text ? `<div>${KINDS[k].icon} <b>${esc(i[k].text)}</b></div>` : '').join('') || 'Register for your special discount.'}</div>
+      <button class="btn yellow" onclick="showApply()">Register for discount</button>` : ''}
+    ${saved ? `<div class="center" style="margin-top:${kinds.length ? 8 : 0}px"><button class="link" onclick="showApplyStatus()">Already registered? Check my status (${esc(saved.ref)})</button></div>`
+      : kinds.length ? `<div class="center" style="margin-top:6px"><button class="link" onclick="showApplyStatus()">Already registered? Check my status</button></div>` : ''}
+  </div>`;
+}
+async function fillApplyBox() {
+  const i = await applyInfo();
+  const el = document.getElementById('applySlot');
+  if (el) el.innerHTML = applyBoxHtml(i);
+}
+function applyTop(title) {
+  document.getElementById('refreshBtn').style.display = 'none';
+  return `<div class="panel" style="padding:12px 14px;display:flex;align-items:center;gap:10px">
+    <button class="link" style="font-size:22px;text-decoration:none;padding:0 6px" onclick="leaveApply()">‹</button><b style="color:var(--navy);font-size:17px">${title}</b></div>`;
+}
+function leaveApply() {
+  SCREEN = 'login'; APPLY.photo = null;
+  const login = store.get('login'), last = store.get('last');
+  if (login && last) { showPoints(last.data, false); refresh(false); } else showLogin('', '');
+}
+async function showApply(kind, msg) {
+  SCREEN = 'apply';
+  const i = APPLY.info || await applyInfo();
+  const kinds = applyOpenKinds(i);
+  if (!kinds.length) { $app.innerHTML = applyTop('Register for discount') + '<div class="panel"><div class="err" style="margin:0">Registration is closed right now. Please ask at the EMEEG counter.</div></div>'; return; }
+  const k = APPLY.kind = kind && kinds.includes(kind) ? kind : (APPLY.kind && kinds.includes(APPLY.kind) ? APPLY.kind : kinds[0]);
+  const K = KINDS[k];
+  const last = store.get('last'), me = last && last.data && last.data.card ? last.data.card : {};
+  const prof = last && last.data ? last.data.profile || {} : {};
+  const v = APPLY.form || {};
+  const val = (f, d) => esc(v[f] !== undefined ? v[f] : d || '');
+  $app.innerHTML = applyTop('Register for discount') + `
+  <div class="panel">
+    <label style="margin-top:0">I am a…</label>
+    <div class="seg">${kinds.map((x) => `<button type="button" class="${x === k ? 'on' : ''}" onclick="keepApplyForm();showApply('${x}')">${KINDS[x].icon} ${KINDS[x].label}</button>`).join('')}</div>
+    ${i[k] && i[k].text ? `<div class="note" style="margin:12px 0 0">${K.icon} ${esc(i[k].text)}</div>` : ''}
+    <form id="applyForm" autocomplete="on">
+      <label for="ap_name">Full name</label><input id="ap_name" autocomplete="name" value="${val('name', me.name)}" placeholder="Juan Dela Cruz">
+      <label for="ap_mobile">Mobile number</label><input id="ap_mobile" type="tel" inputmode="tel" autocomplete="tel" value="${val('mobile')}" placeholder="09XX XXX XXXX">
+      ${k === 'driver' ? `<div class="row2"><div><label for="ap_barangay">Barangay</label><input id="ap_barangay" value="${val('barangay', prof.barangay)}"></div>
+          <div><label for="ap_body_no">Body number</label><input id="ap_body_no" value="${val('body_no')}" autocapitalize="characters"></div></div>
+        <label for="ap_plate_no">Plate number <span class="muted">(optional)</span></label><input id="ap_plate_no" value="${val('plate_no')}" autocapitalize="characters">`
+      : `<label for="ap_office">Office / Department</label><input id="ap_office" value="${val('office')}" placeholder="e.g. City Health Office">
+        <label for="ap_employee_no">Employee ID no.</label><input id="ap_employee_no" value="${val('employee_no')}">`}
+      <label>Photo of your ${esc(K.proof)}</label>
+      <input type="file" id="ap_file" accept="image/*" capture="environment" style="display:none">
+      <div class="photo ${APPLY.photo ? 'done' : ''}" id="ap_photo" onclick="document.getElementById('ap_file').click()">
+        ${APPLY.photo ? `<img src="${APPLY.photo}" alt=""><div>📷 ${esc(K.short)} photo ✓ · <b>Retake</b></div>`
+          : `<div style="font-size:34px">📷</div><div><b>Take a photo of your ${esc(K.proof)}</b></div><div class="muted">Clear, not blurry, the whole ${esc(K.short)} inside the photo</div>`}
+      </div>
+      <label class="chk"><input type="checkbox" id="ap_ok" ${v.ok ? 'checked' : ''}> <span>I agree that EMEEG keeps these details for my discount card. The photo is deleted after checking.</span></label>
+      ${msg ? `<div class="err">${msg}</div>` : ''}
+      <button class="btn yellow" id="ap_send" type="submit">Send registration</button>
+    </form>
+  </div>`;
+  document.getElementById('ap_file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) takePhoto(f); });
+  document.getElementById('applyForm').addEventListener('submit', (e) => { e.preventDefault(); sendApply(); });
+}
+function keepApplyForm() {
+  const g = (id) => { const e = document.getElementById(id); return e ? e.value : undefined; };
+  APPLY.form = { ...(APPLY.form || {}) };
+  for (const f of ['name', 'mobile', 'barangay', 'body_no', 'plate_no', 'office', 'employee_no']) { const x = g('ap_' + f); if (x !== undefined) APPLY.form[f] = x; }
+  const ok = document.getElementById('ap_ok'); if (ok) APPLY.form.ok = ok.checked;
+}
+// Make the photo small (about 1280 px, JPEG) so it uploads fast on mobile data
+function takePhoto(file) {
+  keepApplyForm();
+  const box = document.getElementById('ap_photo');
+  if (box) box.innerHTML = '<span class="spin" style="border-color:#cdd4e0;border-top-color:var(--navy)"></span> Preparing the photo…';
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    let max = 1400, q = 0.8, data = '';
+    for (let t = 0; t < 6; t++) {
+      const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      data = c.toDataURL('image/jpeg', q);
+      if (data.length < 600000) break;
+      max = Math.round(max * 0.8); q = Math.max(0.55, q - 0.07);
+    }
+    URL.revokeObjectURL(url);
+    APPLY.photo = data;
+    showApply(APPLY.kind);
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); showApply(APPLY.kind, 'This photo cannot be opened. Please take it again.'); };
+  img.src = url;
+}
+async function sendApply() {
+  keepApplyForm();
+  const f = APPLY.form, k = APPLY.kind;
+  const mob = String(f.mobile || '').replace(/\D/g, '').replace(/^63(9\d{9})$/, '0$1').replace(/^(9\d{9})$/, '0$1');
+  if (String(f.name || '').trim().length < 3) return showApply(k, 'Please type your full name.');
+  if (!/^09\d{9}$/.test(mob)) return showApply(k, 'Please type your mobile number (09XXXXXXXXX).');
+  if (k === 'driver' && !String(f.body_no || '').trim()) return showApply(k, 'Please type your tricycle body number.');
+  if (k === 'lgu' && !String(f.office || '').trim()) return showApply(k, 'Please type your office or department.');
+  if (!APPLY.photo) return showApply(k, `Please take a photo of your ${KINDS[k].proof}.`);
+  if (!f.ok) return showApply(k, 'Please tick the box to agree.');
+  const btn = document.getElementById('ap_send'); btn.disabled = true; btn.innerHTML = '<span class="spin" style="border-top-color:var(--navy)"></span> Sending…';
+  try {
+    const details = k === 'driver' ? { barangay: f.barangay, body_no: f.body_no, plate_no: f.plate_no } : { office: f.office, employee_no: f.employee_no };
+    const r = await rpc('customer_apply', { p_kind: k, p_name: String(f.name).trim(), p_mobile: mob, p_details: details, p_photo: APPLY.photo });
+    if (!r || !r.ok) return showApply(k, esc((r && r.error) || 'Could not send. Please try again.'));
+    store.set('apply', { ref: r.ref, mobile: mob, kind: k, name: String(f.name).trim() });
+    APPLY.photo = null; APPLY.form = null;
+    showApplySent(r.ref);
+  } catch (e) {
+    showApply(k, /function|schema cache|404/i.test(e.message || '') ? 'Registration is not ready yet at the store. Please ask at the EMEEG counter.' : 'Cannot connect right now. Check your internet and try again.');
+  }
+}
+function timeline(s) {
+  const st = s.status;
+  const step = (cls, n, t, d) => `<div class="tl-row"><span class="tdot ${cls}">${n}</span><div><b>${t}</b>${d ? `<div class="muted">${d}</div>` : ''}</div></div>`;
+  return `<div class="tl">${step('g', '✓', 'Sent', s.created_at ? esc(fmtDate(s.created_at)) : '')}
+    ${st === 'new' ? step('y', '…', 'Checking by EMEEG', 'Usually within 1 day')
+      : st === 'rejected' || st === 'cancelled' ? step('r', '✕', st === 'rejected' ? 'Not approved' : 'Cancelled', s.decided_at ? esc(fmtDate(s.decided_at)) : '')
+      : step('g', '✓', 'Approved by EMEEG', s.decided_at ? esc(fmtDate(s.decided_at)) : '')}
+    ${st === 'claimed' ? step('g', '✓', 'Card given', '') : st === 'rejected' || st === 'cancelled' ? '' : step(st === 'approved' ? 'y' : '', '3', 'Claim your card at the counter', `Bring your original ${esc(KINDS[s.kind || 'driver'].short)}`)}</div>`;
+}
+function showApplySent(ref) {
+  SCREEN = 'apply';
+  const a = store.get('apply') || {};
+  $app.innerHTML = applyTop('Registration sent') + `
+  <div class="panel center">
+    <div style="font-size:44px">📨</div>
+    <h2 style="font-size:20px;margin:4px 0">Salamat, ${esc(String(a.name || '').split(' ')[0])}!</h2>
+    <div class="muted">Save your reference code:</div>
+    <div class="refcode">${esc(ref)}</div>
+    <div><span class="stb st-new">⏳ Waiting for approval</span></div>
+    <div style="text-align:left">${timeline({ status: 'new', kind: a.kind, created_at: new Date().toISOString() })}</div>
+    <div class="muted" style="margin-top:6px">You can check the status here anytime with your reference code and mobile number.</div>
+    <button class="btn" onclick="leaveApply()">Done</button>
+  </div>`;
+}
+async function showApplyStatus(msg) {
+  SCREEN = 'apply';
+  const a = store.get('apply');
+  if (a && !msg) {
+    $app.innerHTML = applyTop('My registration status') + '<div class="panel center muted"><span class="spin" style="border-color:#cdd4e0;border-top-color:var(--navy)"></span> Checking…</div>';
+    try {
+      const s = await rpc('customer_apply_status', { p_ref: a.ref, p_mobile: a.mobile });
+      if (s && s.ok) return renderApplyStatus(s, a);
+      store.del('apply');
+    } catch { $app.innerHTML = applyTop('My registration status') + '<div class="panel"><div class="err" style="margin:0">Cannot connect right now. Check your internet and try again.</div><button class="btn" onclick="showApplyStatus()">Try again</button></div>'; return; }
+  }
+  $app.innerHTML = applyTop('My registration status') + `
+  <div class="panel"><form id="stForm">
+    <label for="st_ref" style="margin-top:0">Reference code</label><input id="st_ref" autocapitalize="characters" placeholder="DRV-0001" value="${esc(a ? a.ref : '')}">
+    <label for="st_mobile">Mobile number</label><input id="st_mobile" type="tel" inputmode="tel" placeholder="09XX XXX XXXX">
+    ${msg ? `<div class="err">${msg}</div>` : ''}
+    <button class="btn" type="submit">Check status</button>
+    <div class="muted center" style="margin-top:10px">Lost your reference code? Ask at the EMEEG counter.</div></form></div>`;
+  document.getElementById('stForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ref = document.getElementById('st_ref').value.trim().toUpperCase(), mob = document.getElementById('st_mobile').value;
+    try {
+      const s = await rpc('customer_apply_status', { p_ref: ref, p_mobile: mob });
+      if (!s || !s.ok) return showApplyStatus('Reference code or mobile number is not correct.');
+      const saved = { ref: s.ref, mobile: String(mob).replace(/\D/g, '').replace(/^63(9\d{9})$/, '0$1').replace(/^(9\d{9})$/, '0$1'), kind: s.kind, name: s.name };
+      store.set('apply', saved);
+      renderApplyStatus(s, saved);
+    } catch { showApplyStatus('Cannot connect right now. Check your internet and try again.'); }
+  });
+}
+function renderApplyStatus(s, a) {
+  const K = KINDS[s.kind] || KINDS.driver;
+  const badge = { new: '<span class="stb st-new">⏳ Waiting for approval</span>', approved: '<span class="stb st-ok">✅ Approved!</span>',
+    claimed: '<span class="stb st-ok">✅ Card given</span>', rejected: '<span class="stb st-bad">Not approved</span>', cancelled: '<span class="stb st-bad">Cancelled</span>' }[s.status] || '';
+  let body = '';
+  if (s.status === 'approved') body = `<h2 style="font-size:18px;margin:10px 0 4px">Claim your Discount Card</h2><div class="muted">Go to the EMEEG counter and show your <b>original ${esc(K.proof)}</b>. We'll print your card.</div>`;
+  if (s.status === 'claimed') body = `<div class="muted" style="margin-top:8px">Your ${K.icon} ${esc(K.label)} discount is active. Log in with your EMEEG card to see your points.</div>`;
+  if (s.status === 'rejected') body = `<div class="err">${esc(s.reason || 'Please ask at the EMEEG counter.')}</div><button class="btn yellow" onclick="store.del('apply');APPLY.kind='${esc(s.kind)}';showApply('${esc(s.kind)}')">Send again</button>`;
+  if (s.status === 'cancelled') body = `<div class="muted" style="margin-top:8px">${esc(s.reason || 'Please ask at the EMEEG counter.')}</div>`;
+  $app.innerHTML = applyTop('My registration status') + `
+  <div class="panel">
+    <div class="muted">Reference <b>${esc(s.ref)}</b> · ${esc(mobileFmt(a.mobile))}</div>
+    <div class="center" style="margin-top:10px"><div style="font-size:40px">${s.status === 'approved' || s.status === 'claimed' ? '🎉' : s.status === 'new' ? '⏳' : 'ℹ️'}</div>
+      <div style="font-weight:800;font-size:17px;color:var(--navy)">${K.icon} ${esc(s.name)}</div><div style="margin-top:6px">${badge}</div></div>
+    ${body}
+    ${timeline(s)}
+    <button class="btn ghost" onclick="showApplyStatus()">↻ Check again</button>
+  </div>`;
+}
+const mobileFmt = (m) => (m && m.length === 11 ? m.slice(0, 4) + ' ' + m.slice(4, 7) + ' ' + m.slice(7) : m || '');
 
 // ---------------------------------------------------------------- install on phone
 let installEvent = null;
@@ -537,7 +770,10 @@ if (!CFG.supabaseUrl || !CFG.supabaseKey) {
 } else {
   const login = store.get('login'), last = store.get('last');
   const qCard = new URLSearchParams(location.search).get('card');
-  if (login && (!qCard || normCard(qCard) === login.card)) {
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('register') !== null) showApply();
+  else if (qs.get('status') !== null) showApplyStatus();
+  else if (login && (!qCard || normCard(qCard) === login.card)) {
     if (last) showPoints(last.data, navigator.onLine ? false : last.at);
     else $app.innerHTML = '<div class="panel center muted">Loading your points…</div>';
     refresh(false).then(() => { if (!navigator.onLine && last) showPoints(last.data, last.at); });
